@@ -47,8 +47,7 @@ public class MessageAnalyzer {
         }
 
         // even if the AI finds them similar to a credential request
-        if (!traditionalIndicators.contains("Credential request")
-                && containsAny(cleanText(text),
+        if (!traditionalIndicators.contains("Credential request") && containsAny(cleanText(text),
                 "never share",
                 "do not share",
                 "dont share",

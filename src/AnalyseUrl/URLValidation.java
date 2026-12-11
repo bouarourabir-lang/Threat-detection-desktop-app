@@ -25,8 +25,7 @@ public class URLValidation
 
             String scheme = uri.getScheme();
 
-            if (!scheme.equalsIgnoreCase("http") &&
-                    !scheme.equalsIgnoreCase("https"))
+            if (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))
             {
                 description.append("unsupported url scheme");
                 return false;

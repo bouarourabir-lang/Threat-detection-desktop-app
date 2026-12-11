@@ -1,181 +1,244 @@
 package UI;
 
-import Data.AnalysisStatus;
+import Controller.MainController;
+import javafx.animation.FadeTransition;
 import javafx.application.Application;
+import javafx.util.Duration;
+import javafx.geometry.Pos;
+
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.input.Dragboard;
+import javafx.scene.input.TransferMode;
 import javafx.stage.Stage;
 import javafx.stage.FileChooser;
 
-import javafx.scene.Scene;
-import javafx.scene.Group;
-
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
-import javafx.scene.control.RadioButton;
-import javafx.scene.control.TextArea;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+
 import Data.InputItem;
 import Data.InputType;
-import Data.ThreatResult;
 import Csv.CsvParserService;
-import java.io.IOException;
-import javafx.scene.control.Alert;
+import Concurrency.AnalysisTask;
 
 
 public class InputPane extends Application {
+    private MainController controller;
+    private static final long MAX_CSV_SIZE = 20L * 1024 * 1024;
 
+    private boolean validateCsvFile(File file) {
+
+        if (file == null) {
+            return false;
+        }
+
+        if (!file.getName().toLowerCase().endsWith(".csv")) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("Invalid File");
+            alert.setHeaderText("Invalid file format");
+            alert.setContentText("Please select a CSV file.");
+            alert.showAndWait();
+            return false;
+        }
+
+        if (file.length() > MAX_CSV_SIZE) {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("File Too Large");
+            alert.setHeaderText("CSV file is too large");
+            alert.setContentText("CSV file must not exceed 20 MB.");
+            alert.showAndWait();
+            return false;
+        }
+
+        return true;
+    }
     @Override
     public void start(Stage stage) {
 
-        //Create root
-        VBox root = new VBox(15);
         List<TextField> urlFields = new ArrayList<>();
-
         List<TextArea> messageFields = new ArrayList<>();
-
         File[] selectedCSV = new File[1];
 
+        // Scene root (gets the ".root" style class, used for light/dark theme)
+        BorderPane appRoot = new BorderPane();
+
+        // Page content
+        VBox page = new VBox(18);
+        page.getStyleClass().add("page");
+
+        // ===== Results card (hidden until the first analysis) =====
         ResultsPane resultsPane = new ResultsPane();
-
         VBox resultsLayout = resultsPane.getResultsLayout();
-
         resultsLayout.setVisible(false);
         resultsLayout.setManaged(false);
 
-        //Create RadioButton
-        RadioButton urlRadio = new RadioButton("URL");
-        RadioButton MesRadio = new RadioButton("Message");
-        RadioButton csvRadio = new RadioButton("CSV File");
+        controller = new MainController(resultsPane);
 
-        //Create ToggleGroup
+        // ===== Header =====
+        Label welcome = new Label("Welcome back!");
+        welcome.getStyleClass().add("welcome-title");
+
+        Label welcomeSub = new Label("Stay secure, stay safe.");
+        welcomeSub.getStyleClass().add("welcome-subtitle");
+
+        VBox welcomeBox = new VBox(2, welcome, welcomeSub);
+
+        Button themeBtn = new Button("Dark mode", Icons.create(Icons.MOON, 14));
+        themeBtn.getStyleClass().add("header-pill");
+        themeBtn.setOnAction(e -> {
+            if (appRoot.getStyleClass().contains("dark")) {
+                appRoot.getStyleClass().remove("dark");
+                themeBtn.setText("Dark mode");
+                themeBtn.setGraphic(Icons.create(Icons.MOON, 14));
+            } else {
+                appRoot.getStyleClass().add("dark");
+                themeBtn.setText("Light mode");
+                themeBtn.setGraphic(Icons.create(Icons.SUN, 14));
+            }
+        });
+
+        HBox actions = new HBox(10, themeBtn);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+
+        HBox header = new HBox(10, welcomeBox, headerSpacer, actions);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        // ===== Tabs =====
         ToggleGroup group = new ToggleGroup();
 
-        urlRadio.setToggleGroup(group);
-        MesRadio.setToggleGroup(group);
-        csvRadio.setToggleGroup(group);
+        ToggleButton urlTab = new ToggleButton("URL", Icons.create(Icons.LINK, 16));
+        ToggleButton mesTab = new ToggleButton("Message", Icons.create(Icons.MAIL, 16));
+        ToggleButton csvTab = new ToggleButton("CSV File", Icons.create(Icons.FILE, 16));
 
-        //Create Buttons
-        Button addUrl = new Button("Add URL");
-        Button addMes = new Button("Add Message");
-        Button browseCSV = new Button("Browse Files");
+        for (ToggleButton t : new ToggleButton[]{urlTab, mesTab, csvTab}) {
+            t.setToggleGroup(group);
+            t.getStyleClass().add("tab-toggle");
+            t.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(t, Priority.ALWAYS);
+        }
 
-        //Create a VBox to contain URL fields and Message areas
+        // A tab can't be deselected
+        group.selectedToggleProperty().addListener((obs, oldT, newT) -> {
+            if (newT == null && oldT != null) {
+                oldT.setSelected(true);
+            }
+        });
+
+        HBox tabsBox = new HBox(10, urlTab, mesTab, csvTab);
+
+        // ===== URL section =====
         VBox urlFieldsBox = new VBox(10);
-        VBox MesFieldsBox = new VBox(10);
 
-        //Create a Label to display selected CSV file
-        Label fileLabel = new Label("No file selected");
-        //Create HBox to contain RadioButtons
-        HBox radioBox = new HBox(15);
-
-        radioBox.getChildren().addAll(urlRadio, MesRadio, csvRadio);
-
-        //Create a VBox to contain input controls
-        VBox urlBox = new VBox(10);
-        urlBox.getChildren().addAll(addUrl, urlFieldsBox);
-
-        VBox MesBox = new VBox(10);
-        MesBox.getChildren().addAll(addMes, MesFieldsBox);
-
-        VBox csvBox = new VBox(10);
-        csvBox.getChildren().addAll(browseCSV, fileLabel);
-
-        //Hide all input sections initially
-        urlBox.setVisible(false);
-        //Hide element
-        urlBox.setManaged(false);
-
-        MesBox.setVisible(false);
-        MesBox.setManaged(false);
-
-        csvBox.setVisible(false);
-        csvBox.setManaged(false);
-
-        //Create Analyze Button
-        Button analyze = new Button("Analyze");
-
-        analyze.setVisible(false);
-        analyze.setManaged(false);
-
-        //When URL is selected
-        urlRadio.setOnAction(e -> {
-
-            urlBox.setVisible(true);
-            urlBox.setManaged(true);
-
-            MesBox.setVisible(false);
-            MesBox.setManaged(false);
-
-            csvBox.setVisible(false);
-            csvBox.setManaged(false);
-        });
-
-        //When Message is selected
-        MesRadio.setOnAction(e -> {
-
-            MesBox.setVisible(true);
-            MesBox.setManaged(true);
-
-            urlBox.setVisible(false);
-            urlBox.setManaged(false);
-
-            csvBox.setVisible(false);
-            csvBox.setManaged(false);
-        });
-
-        //When CSV is selected
-        csvRadio.setOnAction(e -> {
-
-            csvBox.setVisible(true);
-            csvBox.setManaged(true);
-
-            urlBox.setVisible(false);
-            urlBox.setManaged(false);
-
-            MesBox.setVisible(false);
-            MesBox.setManaged(false);
-        });
-
-        //When Add URL is clicked
-        addUrl.setOnAction(e -> {
-
+        Runnable addUrlField = () -> {
             TextField urlField = new TextField();
-
             urlField.setPromptText("Enter URL here...");
-
             urlFieldsBox.getChildren().add(urlField);
-
             urlFields.add(urlField);
+        };
+        addUrlField.run();
 
-            analyze.setVisible(true);
-            analyze.setManaged(true);
-        });
+        Button addUrl = new Button("+ Add URL");
+        addUrl.getStyleClass().add("secondary-button");
+        addUrl.setOnAction(e -> addUrlField.run());
 
-          //When Add Message is clicked
-        addMes.setOnAction(e -> {
+        VBox urlBox = new VBox(10, urlFieldsBox, addUrl);
 
-            TextArea MesArea = new TextArea();
+        // ===== Message section =====
+        VBox mesFieldsBox = new VBox(10);
 
-            MesArea.setPromptText("Enter Message here...");
-            MesArea.setPrefRowCount(4);
+        Runnable addMesField = () -> {
+            TextArea mesArea = new TextArea();
+            mesArea.setPromptText("Enter Message here...");
+            mesArea.setPrefRowCount(4);
+            mesFieldsBox.getChildren().add(mesArea);
+            messageFields.add(mesArea);
+        };
+        addMesField.run();
 
-            MesFieldsBox.getChildren().add(MesArea);
+        Button addMes = new Button("+ Add Message");
+        addMes.getStyleClass().add("secondary-button");
+        addMes.setOnAction(e -> addMesField.run());
 
-            messageFields.add(MesArea);
+        VBox mesBox = new VBox(10, mesFieldsBox, addMes);
 
-            analyze.setVisible(true);
-            analyze.setManaged(true);
-        });
+        // ===== CSV section =====
+        Label dropTitle = new Label("Drag & drop your file here");
+        dropTitle.getStyleClass().add("drop-zone-title");
 
-        //When Browse CSV is clicked
+        Label dropHint = new Label("Supports .csv files up to 20 MB");
+        dropHint.getStyleClass().add("drop-zone-hint");
+
+        Button browseCSV = new Button("Browse files");
+        browseCSV.getStyleClass().add("secondary-button");
+
+        VBox dropZone = new VBox(8, Icons.create(Icons.UPLOAD, 30), dropTitle, dropHint, browseCSV);
+        dropZone.getStyleClass().add("drop-zone");
+        dropZone.setAlignment(Pos.CENTER);
+
+        // Selected file chip
+        StackPane fileIconBox = new StackPane(Icons.create(Icons.FILE, 16, "icon-white"));
+        fileIconBox.getStyleClass().add("file-icon-box");
+
+        Label fileName = new Label();
+        fileName.getStyleClass().add("file-name");
+
+        Label fileMeta = new Label();
+        fileMeta.getStyleClass().add("file-meta");
+
+        VBox fileInfo = new VBox(2, fileName, fileMeta);
+
+        Region chipSpacer = new Region();
+        HBox.setHgrow(chipSpacer, Priority.ALWAYS);
+
+        Button removeBtn = new Button("Remove", Icons.create(Icons.CLOSE, 10));
+        removeBtn.getStyleClass().add("link-button");
+
+        HBox fileChip = new HBox(12, fileIconBox, fileInfo, chipSpacer, removeBtn);
+        fileChip.getStyleClass().add("file-chip");
+        fileChip.setAlignment(Pos.CENTER_LEFT);
+
+        VBox csvBox = new VBox(12, dropZone, fileChip);
+
+        Consumer<File> setCsv = f -> {
+            selectedCSV[0] = f;
+            boolean has = f != null;
+
+            if (has) {
+                fileName.setText(f.getName());
+                fileMeta.setText(Math.max(1, f.length() / 1024) + " KB");
+            }
+
+            dropZone.setVisible(!has);
+            dropZone.setManaged(!has);
+            fileChip.setVisible(has);
+            fileChip.setManaged(has);
+        };
+        setCsv.accept(null);
+
+        removeBtn.setOnAction(e -> setCsv.accept(null));
+
         browseCSV.setOnAction(e -> {
 
             FileChooser fileChooser = new FileChooser();
@@ -186,16 +249,65 @@ public class InputPane extends Application {
                     new FileChooser.ExtensionFilter("CSV Files", "*.csv")
             );
 
-            selectedCSV[0] = fileChooser.showOpenDialog(stage);
-            if (selectedCSV[0] != null) {
-                fileLabel.setText(selectedCSV[0].getName());
-
-                analyze.setVisible(true);
-                analyze.setManaged(true);
+            File chosen = fileChooser.showOpenDialog(stage);
+            if (chosen != null) {
+                setCsv.accept(chosen);
             }
         });
 
-        // Create Group
+        // Drag & drop a CSV file
+        dropZone.setOnDragOver(ev -> {
+            if (ev.getDragboard().hasFiles()) {
+                ev.acceptTransferModes(TransferMode.COPY);
+            }
+            ev.consume();
+        });
+
+        dropZone.setOnDragDropped(ev -> {
+            Dragboard db = ev.getDragboard();
+            boolean ok = false;
+
+            if (db.hasFiles()) {
+                File f = db.getFiles().get(0);
+                if (f.getName().toLowerCase().endsWith(".csv")) {
+                    setCsv.accept(f);
+                    ok = true;
+                }
+            }
+
+            ev.setDropCompleted(ok);
+            ev.consume();
+        });
+
+        // ===== Show only the selected section =====
+        Consumer<Node> showOnly = target -> {
+            for (Node n : new Node[]{urlBox, mesBox, csvBox}) {
+                boolean on = (n == target);
+                n.setVisible(on);
+                n.setManaged(on);
+            }
+        };
+
+        urlTab.setOnAction(e -> showOnly.accept(urlBox));
+        mesTab.setOnAction(e -> showOnly.accept(mesBox));
+        csvTab.setOnAction(e -> showOnly.accept(csvBox));
+
+        urlTab.setSelected(true);
+        showOnly.accept(urlBox);
+
+
+        // ===== Analyze button =====
+        Button analyze = new Button("Analyze Threat  \u203A", Icons.create(Icons.SEARCH, 16));
+        analyze.getStyleClass().add("analyze-button");
+        analyze.setMaxWidth(Double.MAX_VALUE);
+
+        controller.setOnRunningChanged(running -> {
+            analyze.setDisable(running);
+        });
+
+        resultsPane.getCancelButton().setOnAction(e -> controller.cancelAnalysis());
+        resultsPane.setOnCancelItem(index -> controller.cancelItem(index));
+
         analyze.setOnAction(e -> {
 
             List<InputItem> items = new ArrayList<>();
@@ -219,37 +331,42 @@ public class InputPane extends Application {
                     items.add(new InputItem(InputType.MESSAGE, message));
                 }
             }
-                    // Collect CSV data
-                    if (selectedCSV[0] != null) {
 
-                        try {
-                            CsvParserService csvParser = new CsvParserService();
+            // Collect CSV data
+// Collect CSV data
+            if (selectedCSV[0] != null) {
 
-                            List<InputItem> csvItems =
-                                    csvParser.parseCsv(selectedCSV[0].getAbsolutePath());
+                if (!validateCsvFile(selectedCSV[0])) {
+                    return;
+                }
 
-                            items.addAll(csvItems);
+                try {
+                    CsvParserService csvParser = new CsvParserService();
 
-                            List<String> csvErrors = csvParser.getErrors();
+                    List<InputItem> csvItems =
+                            csvParser.parseCsv(selectedCSV[0].getAbsolutePath());
 
-                            if (!csvErrors.isEmpty()) {
-                                Alert alert = new Alert(Alert.AlertType.WARNING);
-                                alert.setTitle("CSV Warnings");
-                                alert.setHeaderText("Some rows could not be read");
-                                alert.setContentText(String.join("\n", csvErrors));
-                                alert.showAndWait();
-                            }
+                    items.addAll(csvItems);
 
-                        } catch (IOException ex) {
-                            Alert alert = new Alert(Alert.AlertType.ERROR);
-                            alert.setTitle("CSV Error");
-                            alert.setHeaderText("Cannot read CSV file");
-                            alert.setContentText(ex.getMessage());
-                            alert.showAndWait();
-                            return;
-                        }
+                    List<String> csvErrors = csvParser.getErrors();
+
+                    if (!csvErrors.isEmpty()) {
+                        Alert alert = new Alert(Alert.AlertType.WARNING);
+                        alert.setTitle("CSV Warnings");
+                        alert.setHeaderText("Some rows could not be read");
+                        alert.setContentText(String.join("\n", csvErrors));
+                        alert.showAndWait();
                     }
 
+                } catch (IOException ex) {
+                    Alert alert = new Alert(Alert.AlertType.ERROR);
+                    alert.setTitle("CSV Error");
+                    alert.setHeaderText("Cannot read CSV file");
+                    alert.setContentText(ex.getMessage());
+                    alert.showAndWait();
+                    return;
+                }
+            }
             if (items.isEmpty()) {
                 Alert alert = new Alert(Alert.AlertType.WARNING);
                 alert.setTitle("No Input");
@@ -259,91 +376,81 @@ public class InputPane extends Application {
                 return;
             }
 
-
             // Show Results
             resultsLayout.setVisible(true);
             resultsLayout.setManaged(true);
 
-            // Start batch
-            resultsPane.startBatch(items.size());
-            analyze.setDisable(true);
-             // Create a background thread
-            Thread analysisThread = new Thread(() -> {
+            // Non-blocking: the tasks run in the thread pool, the controller updates the progress rows
+// Enable slow mode internally for testing
+            AnalysisTask.TEST_DELAY_MS = 5000;
 
-                Concurrency.AnalysisManager manager = new Concurrency.AnalysisManager();
+// Start concurrent analysis
+            int poolSize = Math.max(2, Runtime.getRuntime().availableProcessors());
+            controller.startAnalysis(items, poolSize);
+            // Clear the inputs so the next analysis only contains new data
+            setCsv.accept(null);
 
-                  // Analyze inputs one by one
-                for (int i = 0; i < items.size(); i++) {
+            urlFields.clear();
+            urlFieldsBox.getChildren().clear();
+            addUrlField.run();
 
-                    InputItem item = items.get(i);
-
-                    if (i > 0) {
-                        resultsPane.startNextItem();      // Progress bar return to 0
-                    }
-
-                    resultsPane.updateProgress(0.25);     // star analyse
-
-                    try {
-
-                        ThreatResult result = manager.analyzeInput(item);
-
-                        resultsPane.updateProgress(0.75);  // end analyse
-
-                        resultsPane.addResult(
-                                item.getType().toString(),
-                                result.getInput(),
-                                result.getLevel(),
-                                result.getDescription(),
-                                AnalysisStatus.COMPLETED.name());
-
-                    } catch (Exception ex) {
-
-                        resultsPane.addFailedResult(
-                                item.getType().toString(),
-                                item.getContent(),
-                                ex.getMessage()
-                        );
-                    }
-                    resultsPane.updateProgress(1.0);
-                }
-
-                // Finish all analyses
-                resultsPane.finishBatch();
-                javafx.application.Platform.runLater(() -> {
-                    analyze.setDisable(false);
-                });
-
-            });
-
-            // Start the thread
-            analysisThread.setDaemon(true);
-            analysisThread.start();
+            messageFields.clear();
+            mesFieldsBox.getChildren().clear();
+            addMesField.run();
 
         });
-        Group inputGroup = new Group(radioBox);
 
-        //Create ScrollPane
-        VBox inputsBox = new VBox(15);
+        // ===== Inputs card =====
+        Label inputsTitle = new Label("Inputs");
+        inputsTitle.getStyleClass().add("card-title");
 
-        inputsBox.getChildren().addAll(urlBox, MesBox, csvBox);
+        Label inputsSub = new Label("Enter a URL, message or upload a file to analyze");
+        inputsSub.getStyleClass().add("card-subtitle");
 
-        ScrollPane scrollPane = new ScrollPane();
+        HBox inputsHeader = new HBox(12,
+                Icons.create(Icons.SHIELD, 22, "icon-white"),
+                new VBox(2, inputsTitle, inputsSub));
+        inputsHeader.setAlignment(Pos.CENTER_LEFT);
+        inputsHeader.getStyleClass().add("card-header");
 
-        scrollPane.setContent(inputsBox);
-        scrollPane.setFitToWidth(true);
-        scrollPane.setPrefHeight(250);
+        VBox inputsBody = new VBox(14, tabsBox, urlBox, mesBox, csvBox, analyze);        inputsBody.getStyleClass().add("card-body");
+        VBox inputsCard = new VBox(inputsHeader, inputsBody);
+        inputsCard.getStyleClass().add("card");
 
-        //Add elements to root
-        root.getChildren().addAll(
-                new Label("Threat Detection"), inputGroup, scrollPane, analyze, resultsLayout);
+        // ===== Assemble =====
+        page.getChildren().addAll(header, inputsCard, resultsLayout);
 
-        //Create and show window
-        Scene scene = new Scene(root, 900, 700);
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
 
+        // First screen = Welcome. "Get Started" switches to the main screen (same window)
+        WelcomePane welcomePane = new WelcomePane(() -> {
+            scroll.setOpacity(0);
+            appRoot.setCenter(scroll);
+
+            FadeTransition fade = new FadeTransition(Duration.millis(350), scroll);
+            fade.setFromValue(0);
+            fade.setToValue(1);
+            fade.play();
+        });
+        appRoot.setCenter(welcomePane.getView());
+
+        Scene scene = new Scene(appRoot, 1000, 720);
         scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());
+
         stage.setScene(scene);
-        stage.setTitle("Threat Detection");
+        stage.setMinWidth(780);
+        stage.setMinHeight(560);
+        stage.setTitle("Security Analyzer");
         stage.show();
+    }
+
+    // Window closed: stop the thread pool so the application can exit
+    @Override
+    public void stop() {
+        if (controller != null) {
+            controller.shutdown();
+        }
     }
 
     public static void main(String[] args) {

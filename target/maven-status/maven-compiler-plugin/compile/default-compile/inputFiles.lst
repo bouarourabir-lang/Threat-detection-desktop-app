@@ -8,6 +8,7 @@ C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Application\
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Concurrency\AnalysisManager.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Concurrency\AnalysisProgress.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Concurrency\AnalysisTask.java
+C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Concurrency\ThreadSafetyAndCancellationnTest.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Controller\MainController.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Csv\CsvParserService.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Data\AnalysisStatus.java
@@ -19,7 +20,9 @@ C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Results\Resu
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Semantic\CosineSimilarity.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Semantic\SemanticAnalyzer.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\Semantic\SemanticReference.java
+C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\UI\Icons.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\UI\InputPane.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\UI\MainWindow.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\UI\ProgressPane.java
 C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\UI\ResultsPane.java
+C:\Users\Far DigiTech\IdeaProjects\Threat-detection-desktop-app\src\UI\WelcomePane.java
