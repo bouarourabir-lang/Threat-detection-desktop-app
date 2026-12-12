@@ -1,11 +1,8 @@
 package Concurrency;
 
-import Csv.CsvParserService;
 import Data.AnalysisStatus;
 import Data.InputItem;
 import Data.ThreatResult;
-
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -85,15 +82,11 @@ public class AnalysisManager {
         synchronized (lock) {
 
             if (batchSubmitted) {
-                throw new IllegalStateException(
-                        "This AnalysisManager already has a submitted batch."
-                );
+                throw new IllegalStateException("This AnalysisManager already has a submitted batch.");
             }
 
             if (executorService.isShutdown()) {
-                throw new IllegalStateException(
-                        "Cannot submit tasks: ExecutorService is shut down."
-                );
+                throw new IllegalStateException("Cannot submit tasks: ExecutorService is shut down.");
             }
 
             batchSubmitted = true;
@@ -119,8 +112,7 @@ public class AnalysisManager {
                             results.add(res);
                             countCompletedOnce(progress);
 
-                            logEvent("COMPLETED: " + item.getContent()
-                                    + " | Score: " + res.getScore());
+                            logEvent("COMPLETED: " + item.getContent() + " | Score: " + res.getScore());
 
                         } else if (status == AnalysisStatus.CANCELLED) {
 
@@ -148,21 +140,18 @@ public class AnalysisManager {
 
                     } catch (Exception e) {
 
-                        if (progress.isCancelRequested()
-                                || Thread.currentThread().isInterrupted()) {
+                        if (progress.isCancelRequested() || Thread.currentThread().isInterrupted()) {
 
                             progress.requestCancel();
                             countCancelledOnce(progress);
 
-                            logEvent("CANCELLED during execution: "
-                                    + item.getContent());
+                            logEvent("CANCELLED during execution: " + item.getContent());
 
                         } else {
 
                             countErrorOnce(progress);
 
-                            logEvent("ERROR: " + item.getContent()
-                                    + " -> " + e.getMessage());
+                            logEvent("ERROR: " + item.getContent() + " -> " + e.getMessage());
                         }
 
                         throw e;
@@ -199,8 +188,7 @@ public class AnalysisManager {
 
             if (marked || counted || futureCancelled) {
 
-                logEvent("USER CANCELLED TASK: "
-                        + progress.getItem().getContent());
+                logEvent("USER CANCELLED TASK: " + progress.getItem().getContent());
 
                 return true;
             }
@@ -216,60 +204,29 @@ public class AnalysisManager {
 
             int newlyCancelled = 0;
 
-            for (Map.Entry<AnalysisProgress, Future<ThreatResult>> entry
-                    : taskFutureMap.entrySet()) {
+            for (Map.Entry<AnalysisProgress, Future<ThreatResult>> entry : taskFutureMap.entrySet()) {
 
                 AnalysisProgress progress = entry.getKey();
                 Future<ThreatResult> future = entry.getValue();
 
-                boolean marked = progress.requestCancel();
+                if (progress.requestCancel()) {
 
-                if (progress.getStatus() == AnalysisStatus.CANCELLED) {
-
-                    if (countCancelledOnce(progress)) {
-                        newlyCancelled++;
-                    }
+                    countCancelledOnce(progress);
 
                     future.cancel(true);
+
+                    newlyCancelled++;
+
+                    logEvent("USER CANCELLED TASK: " + progress.getItem().getContent());
                 }
             }
 
             if (newlyCancelled > 0) {
-
-                logEvent("CANCEL ALL TRIGGERED: "
-                        + newlyCancelled + " tasks cancelled.");
+                logEvent("CANCEL ALL TRIGGERED: " + newlyCancelled + " tasks cancelled.");
             }
         }
     }
 
-
-
-    public List<ThreatResult> analyzeInputsConcurrently(List<InputItem> items) {
-        submitTasks(items);
-        List<Future<ThreatResult>> currentFutures;
-        synchronized (lock) {
-            currentFutures = new ArrayList<>(taskFutureMap.values());
-        }
-
-        for (Future<ThreatResult> future : currentFutures) {
-            try {
-                future.get();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                cancelAllTasks();
-                break;
-            } catch (CancellationException | ExecutionException ignored) {
-
-            }
-        }
-        return getResults();
-    }
-
-    public List<ThreatResult> analyzeCsv(String filePath) throws IOException {
-        CsvParserService csvParser = new CsvParserService();
-        List<InputItem> items = csvParser.parseCsv(filePath);
-        return analyzeInputsConcurrently(items);
-    }
     private void logEvent(String message) {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"));
         executionHistoryLog.add("[" + timestamp + "] [" + Thread.currentThread().getName() + "] " + message);
@@ -297,12 +254,6 @@ public class AnalysisManager {
         return poolSize;
     }
 
-
-    public List<ThreatResult> getResults() {
-        synchronized (results) {
-            return new ArrayList<>(results);
-        }
-    }
 
     public List<String> getExecutionHistoryLog() {
         synchronized (executionHistoryLog) {

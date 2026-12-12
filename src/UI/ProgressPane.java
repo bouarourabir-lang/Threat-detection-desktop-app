@@ -55,8 +55,7 @@ public class ProgressPane {
         analysisLabel = new Label("Waiting for analysis...");
         analysisLabel.getStyleClass().add("progress-title");
 
-        cancelButton = new Button("Cancel", Icons.create(Icons.CLOSE, 11));
-        cancelButton.getStyleClass().add("cancel-button");
+        cancelButton = new Button("Cancel All", Icons.create(Icons.CLOSE, 11));        cancelButton.getStyleClass().add("cancel-button");
         cancelButton.setVisible(false);
         cancelButton.setManaged(false);
 
@@ -137,7 +136,7 @@ public class ProgressPane {
         progressLabel.setText("Progress: 0%");
         statsLabel.setText("");
 
-        cancelButton.setText("Cancel");
+        cancelButton.setText("Cancel All");
         cancelButton.setDisable(false);
         cancelButton.setVisible(true);
         cancelButton.setManaged(true);

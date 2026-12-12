@@ -41,8 +41,6 @@ public class AnalysisTask implements Callable<ThreatResult> {
         return Thread.currentThread().isInterrupted() || progress.getStatus() == AnalysisStatus.CANCELLED;
     }
 
-    // Testing delay: moves the progress from 50% to 90% in small steps.
-    // Returns false if the task was cancelled while waiting.
     private boolean simulateWork() {
         long total = TEST_DELAY_MS;
         if (total <= 0) {
@@ -93,7 +91,6 @@ public class AnalysisTask implements Callable<ThreatResult> {
                 return null;
             }
 
-            // Testing delay (does nothing when TEST_DELAY_MS = 0)
             if (!simulateWork()) {
                 progress.setStatus(AnalysisStatus.CANCELLED);
                 return null;
@@ -133,11 +130,7 @@ public class AnalysisTask implements Callable<ThreatResult> {
             } else {
 
                 // Set the error message before changing the status.
-                progress.setErrorMessage(
-                        e.getMessage() != null
-                                ? e.getMessage()
-                                : "Unknown analysis error"
-                );
+                progress.setErrorMessage(e.getMessage() != null ? e.getMessage() : "Unknown analysis error");
 
                 progress.setStatus(AnalysisStatus.ERROR);
             }

@@ -16,22 +16,15 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Connects the JavaFX interface to the multi-threaded backend (AnalysisManager).
- *
  * - startAnalysis(): submits all items to a new thread pool and returns immediately.
  * - A Timeline (every 100 ms, on the FX thread) reads the AnalysisProgress of every task
  *   and updates the progress rows, so the UI never blocks and never waits for a task.
  * - cancelAnalysis(): cancels the pending/running tasks from a short background thread.
- *
  * All public methods must be called on the JavaFX Application Thread.
  */
 public class MainController {
 
     private static final int POLL_MILLIS = 100;
-
-    // AnalysisTask sets the status ERROR just before the error message:
-    // wait a few ticks for the message before showing the row
-
     private final ResultsPane resultsPane;
     private final Timeline poller;
 
@@ -60,10 +53,6 @@ public class MainController {
     // Called with true when a batch starts and false when it is finished (used to enable/disable buttons)
     public void setOnRunningChanged(Consumer<Boolean> listener) {
         this.onRunningChanged = listener;
-    }
-
-    public boolean isRunning() {
-        return running;
     }
 
     // ------------------------------------------------------------------ start

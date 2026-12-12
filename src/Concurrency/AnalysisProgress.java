@@ -102,10 +102,6 @@ public class AnalysisProgress {
         this.errorMessage = errorMessage;
     }
 
-    public synchronized String getWorkerThreadName() {
-        return workerThreadName;
-    }
-
     public synchronized void setWorkerThreadName(String workerThreadName) {
         this.workerThreadName = workerThreadName;
     }
